@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenClaw WebChat</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f5f5f5;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 顶部状态栏 */
+    .status-bar {
+      background: #fff;
+      padding: 12px 20px;
+      border-bottom: 1px solid #e0e0e0;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .status-indicator {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #dc3545;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .status-indicator.connected {
+      background: #28a745;
+    }
+
+    .status-indicator.connecting {
+      background: #ffc107;
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .status-text {
+      font-size: 14px;
+      color: #666;
+    }
+
+    .status-text.connected {
+      color: #28a745;
+    }
+
+    .reconnect-btn {
+      margin-left: auto;
+      padding: 6px 12px;
+      background: #007bff;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .reconnect-btn:hover {
+      background: #0056b3;
+    }
+
+    .reconnect-btn:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    /* 聊天区域 */
+    .chat-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .message {
+      max-width: 80%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      line-height: 1.5;
+      word-wrap: break-word;
+    }
+
+    .message.user {
+      align-self: flex-end;
+      background: #007bff;
+      color: white;
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.assistant {
+      align-self: flex-start;
+      background: #fff;
+      color: #333;
+      border-bottom-left-radius: 4px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    }
+
+    .message.system {
+      align-self: center;
+      background: #e9ecef;
+      color: #6c757d;
+      font-size: 13px;
+      padding: 8px 12px;
+    }
+
+    .message .timestamp {
+      font-size: 11px;
+      opacity: 0.7;
+      margin-top: 6px;
+    }
+
+    .message pre {
+      background: rgba(0,0,0,0.1);
+      padding: 8px;
+      border-radius: 4px;
+      overflow-x: auto;
+      margin: 8px 0;
+    }
+
+    .message code {
+      font-family: 'Monaco', 'Consolas', monospace;
+      font-size: 13px;
+    }
+
+    .message-content {
+      /* 确保流式更新时内容区域一致 */
+    }
+
+    .message-content pre {
+      background: rgba(0,0,0,0.1);
+      padding: 8px;
+      border-radius: 4px;
+      overflow-x: auto;
+      margin: 8px 0;
+    }
+
+    .message-content code {
+      font-family: 'Monaco', 'Consolas', monospace;
+      font-size: 13px;
+    }
+
+    /* 消息中的图片 */
+    .message img {
+      max-width: 100%;
+      max-height: 300px;
+      border-radius: 8px;
+      margin: 8px 0;
+      cursor: pointer;
+    }
+
+    /* 消息中的文件附件 */
+    .attachment {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0,0,0,0.05);
+      padding: 8px 12px;
+      border-radius: 6px;
+      margin: 4px 0;
+      font-size: 13px;
+    }
+
+    .attachment-icon {
+      font-size: 16px;
+    }
+
+    .attachment-name {
+      max-width: 200px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* 输入区域 */
+    .input-container {
+      background: #fff;
+      padding: 15px 20px;
+      border-top: 1px solid #e0e0e0;
+    }
+
+    /* 文件预览区域 */
+    .file-preview-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 20px;
+      background: #f8f9fa;
+      border-top: 1px solid #e0e0e0;
+      display: none;
+    }
+
+    .file-preview-container.has-files {
+      display: flex;
+    }
+
+    .file-preview {
+      position: relative;
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 8px;
+      max-width: 150px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .file-preview img {
+      width: 100%;
+      height: 100px;
+      object-fit: cover;
+      border-radius: 4px;
+    }
+
+    .file-preview .file-icon {
+      font-size: 40px;
+      color: #666;
+    }
+
+    .file-preview .file-name {
+      font-size: 11px;
+      color: #666;
+      text-align: center;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .file-preview .file-remove {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #dc3545;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .file-preview .file-remove:hover {
+      background: #c82333;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    .input-row textarea {
+      flex: 1;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      resize: none;
+      font-size: 14px;
+      font-family: inherit;
+      min-height: 50px;
+      max-height: 150px;
+    }
+
+    .input-row textarea:focus {
+      outline: none;
+      border-color: #007bff;
+    }
+
+    .input-row button {
+      padding: 12px 20px;
+      background: #007bff;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .input-row button:hover {
+      background: #0056b3;
+    }
+
+    .input-row button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    .input-row button.stop {
+      background: #dc3545;
+    }
+
+    .input-row button.stop:hover {
+      background: #c82333;
+    }
+
+    .file-input-wrapper {
+      position: relative;
+      display: inline-block;
+    }
+
+    .file-input-wrapper input[type="file"] {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .file-btn {
+      padding: 12px 16px;
+      background: #6c757d;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .file-btn:hover:not(:disabled) {
+      background: #5a6268;
+    }
+
+    .file-btn:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    /* 打字指示器 */
+    .typing-indicator {
+      display: none;
+      align-self: flex-start;
+      background: #fff;
+      padding: 12px 16px;
+      border-radius: 12px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    }
+
+    .typing-indicator.show {
+      display: block;
+    }
+
+    .typing-indicator span {
+      width: 8px;
+      height: 8px;
+      background: #007bff;
+      border-radius: 50%;
+      display: inline-block;
+      margin: 0 2px;
+      animation: bounce 1.4s infinite ease-in-out;
+    }
+
+    .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+    .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0); }
+      40% { transform: scale(1); }
+    }
+
+    /* 滚动条 */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #f1f1f1;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #ccc;
+      border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: #aaa;
+    }
+
+    /* 图片查看器 */
+    .image-viewer {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.9);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .image-viewer.show {
+      display: flex;
+    }
+
+    .image-viewer img {
+      max-width: 90%;
+      max-height: 90%;
+      object-fit: contain;
+    }
+
+    .image-viewer .close {
+      position: absolute;
+      top: 20px;
+      right: 30px;
+      font-size: 40px;
+      color: white;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="status-bar">
+    <span class="status-indicator" id="statusIndicator"></span>
+    <span class="status-text" id="statusText">正在连接...</span>
+    <button class="reconnect-btn" id="reconnectBtn" disabled>重连</button>
+  </div>
+
+  <div class="chat-container" id="chatContainer">
+    <div class="message system">
+      欢迎使用 OpenClaw WebChat！正在自动连接...
+    </div>
+  </div>
+
+  <div class="typing-indicator" id="typingIndicator">
+    <span></span><span></span><span></span>
+  </div>
+
+  <!-- 文件预览区域 -->
+  <div class="file-preview-container" id="filePreviewContainer"></div>
+
+  <div class="input-container">
+    <div class="input-row">
+      <div class="file-input-wrapper">
+        <button class="file-btn" id="fileBtn" type="button" disabled>
+          📎 文件
+        </button>
+        <input type="file" id="fileInput" multiple disabled
+          accept="image/*,.pdf,.doc,.docx,.txt,.zip,.rar,.json,.yaml,.yml,.md,.js,.ts,.py,.java,.go,.rs,.cpp,.c,.h,.html,.css">
+      </div>
+      <textarea id="messageInput" placeholder="输入消息... (Shift+Enter 换行)" disabled></textarea>
+      <button id="sendBtn" disabled>发送</button>
+      <button id="stopBtn" class="stop" style="display: none;">停止</button>
+    </div>
+  </div>
+
+  <!-- 图片查看器 -->
+  <div class="image-viewer" id="imageViewer">
+    <span class="close" id="imageViewerClose">&times;</span>
+    <img id="imageViewerImg" src="" alt="预览">
+  </div>
+
+  <script>
+    // 配置
+    const CONFIG = {
+      gatewayUrl: 'ws://localhost:18789',
+      authToken: '472cb869a2081ee8a2d2ca8b28843478f6e7c457f30da8e4',
+      // sessionKey 格式：agent:<agentId>:<sessionLabel> 或 <sessionLabel>
+      // 使用 'admin' session，与 main session 隔离
+      sessionKey: 'admin',
+      maxFileSize: 10 * 1024 * 1024, // 10MB
+      allowedTypes: ['image/', 'application/pdf', 'text/', 'application/zip', 'application/x-rar']
+    };
+
+    // 状态
+    let ws = null;
+    let isConnected = false;
+    let currentRunId = null;
+    let reconnectAttempts = 0;
+    let reconnectTimer = null;
+    const MAX_RECONNECT_ATTEMPTS = 5;
+    const RECONNECT_DELAY = 3000;
+    let selectedFiles = [];
+
+    // DOM 元素
+    const statusIndicator = document.getElementById('statusIndicator');
+    const statusText = document.getElementById('statusText');
+    const reconnectBtn = document.getElementById('reconnectBtn');
+    const chatContainer = document.getElementById('chatContainer');
+    const messageInput = document.getElementById('messageInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const typingIndicator = document.getElementById('typingIndicator');
+    const fileInput = document.getElementById('fileInput');
+    const fileBtn = document.getElementById('fileBtn');
+    const filePreviewContainer = document.getElementById('filePreviewContainer');
+    const imageViewer = document.getElementById('imageViewer');
+    const imageViewerImg = document.getElementById('imageViewerImg');
+    const imageViewerClose = document.getElementById('imageViewerClose');
+
+    // 格式化内容（markdown 处理）
+    function formatContent(content) {
+      return content
+        .replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+        .replace(/\n/g, '<br>');
+    }
+
+    // 文件类型图标
+    function getFileIcon(mimeType) {
+      if (mimeType.startsWith('image/')) return '🖼️';
+      if (mimeType === 'application/pdf') return '📄';
+      if (mimeType.includes('word') || mimeType.includes('document')) return '📝';
+      if (mimeType.includes('zip') || mimeType.includes('rar')) return '📦';
+      if (mimeType.startsWith('text/') || mimeType.includes('script')) return '📃';
+      return '📎';
+    }
+
+    // 添加消息到聊天
+    function addMessage(content, type = 'assistant', attachments = []) {
+      const div = document.createElement('div');
+      div.className = `message ${type}`;
+      
+      const timestamp = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+      
+      let html = '';
+      
+      // 添加附件
+      if (attachments.length > 0) {
+        html += '<div class="attachments">';
+        attachments.forEach(att => {
+          if (att.type?.startsWith('image/') && att.url) {
+            html += `<img src="${att.url}" alt="${att.name || 'image'}" onclick="openImageViewer('${att.url}')">`;
+          } else {
+            html += `
+              <div class="attachment">
+                <span class="attachment-icon">${getFileIcon(att.type || '')}</span>
+                <span class="attachment-name">${att.name || 'file'}</span>
+              </div>
+            `;
+          }
+        });
+        html += '</div>';
+      }
+      
+      // 添加文本内容（使用统一的格式化函数）
+      if (content) {
+        html += `<div class="message-content">${formatContent(content)}</div>`;
+      }
+      
+      html += `<div class="timestamp">${timestamp}</div>`;
+      div.innerHTML = html;
+      
+      chatContainer.appendChild(div);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      return div;
+    }
+
+    // 更新连接状态
+    function updateStatus(status) {
+      statusIndicator.className = 'status-indicator';
+      
+      switch (status) {
+        case 'connected':
+          isConnected = true;
+          statusIndicator.classList.add('connected');
+          statusText.textContent = '已连接';
+          statusText.classList.add('connected');
+          messageInput.disabled = false;
+          sendBtn.disabled = false;
+          fileInput.disabled = false;
+          fileBtn.disabled = false;
+          reconnectBtn.disabled = false;
+          reconnectBtn.textContent = '重连';
+          reconnectAttempts = 0;
+          console.log('✅ Status: connected - file input enabled');
+          break;
+        case 'connecting':
+          statusIndicator.classList.add('connecting');
+          statusText.textContent = '正在连接...';
+          statusText.classList.remove('connected');
+          messageInput.disabled = true;
+          sendBtn.disabled = true;
+          fileInput.disabled = true;
+          fileBtn.disabled = true;
+          reconnectBtn.disabled = true;
+          break;
+        case 'disconnected':
+          isConnected = false;
+          statusText.textContent = '已断开';
+          statusText.classList.remove('connected');
+          messageInput.disabled = true;
+          sendBtn.disabled = true;
+          fileInput.disabled = true;
+          fileBtn.disabled = true;
+          reconnectBtn.disabled = false;
+          reconnectBtn.textContent = `重连 (${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})`;
+          break;
+        case 'failed':
+          isConnected = false;
+          statusText.textContent = '连接失败';
+          statusText.classList.remove('connected');
+          messageInput.disabled = true;
+          sendBtn.disabled = true;
+          fileInput.disabled = true;
+          fileBtn.disabled = true;
+          reconnectBtn.disabled = false;
+          reconnectBtn.textContent = '重连';
+          break;
+      }
+    }
+
+    // 连接 WebSocket
+    function connect() {
+      if (ws) {
+        ws.close();
+      }
+
+      updateStatus('connecting');
+      reconnectBtn.disabled = true;
+      
+      try {
+        ws = new WebSocket(CONFIG.gatewayUrl);
+        
+        ws.onopen = () => {
+          console.log('✅ WebSocket connected');
+          
+          const connectFrame = {
+            type: 'req',
+            id: `connect-${Date.now()}`,
+            method: 'connect',
+            params: {
+              minProtocol: 1,
+              maxProtocol: 3,
+              client: {
+                id: 'webchat-ui',
+                displayName: 'WebChat UI',
+                version: '1.0.0',
+                platform: 'web',
+                mode: 'webchat'
+              },
+              scopes: ['operator.admin', 'operator.read'],
+              auth: {
+                token: CONFIG.authToken
+              }
+            }
+          };
+          console.log('📤 Sending connect frame:', connectFrame);
+          ws.send(JSON.stringify(connectFrame));
+        };
+        
+        ws.onmessage = (event) => {
+          handleMessage(JSON.parse(event.data));
+        };
+        
+        ws.onerror = (error) => {
+          console.error('❌ WebSocket error:', error);
+          updateStatus('failed');
+        };
+        
+        ws.onclose = (event) => {
+          console.log('🔌 WebSocket closed:', event.code, event.reason);
+          updateStatus('disconnected');
+          currentRunId = null;
+          stopBtn.style.display = 'none';
+          sendBtn.style.display = 'block';
+          
+          if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
+            reconnectAttempts++;
+            statusText.textContent = `${RECONNECT_DELAY/1000}秒后重连...`;
+            reconnectTimer = setTimeout(() => {
+              console.log(`🔄 Reconnect attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS}`);
+              connect();
+            }, RECONNECT_DELAY);
+          } else {
+            statusText.textContent = '重连失败，请刷新页面';
+            reconnectBtn.textContent = '重连';
+            reconnectBtn.disabled = false;
+          }
+        };
+      } catch (e) {
+        console.error('❌ Connection failed:', e);
+        updateStatus('failed');
+      }
+    }
+
+    // 处理 WebSocket 消息
+    function handleMessage(data) {
+      if (data.type === 'event' && data.event === 'tick') return;
+      console.log('📩 Received:', JSON.stringify(data, null, 2));
+      
+      // 连接响应
+      if (data.type === 'res' && data.ok && data.payload?.type === 'hello-ok') {
+        console.log('✅ Authenticated!');
+        updateStatus('connected');
+        setTimeout(() => loadHistory(), 100);
+        return;
+      }
+      
+      // chat.send 响应
+      if (data.type === 'res' && data.ok && data.payload?.runId) {
+        console.log('🚀 Run started:', data.payload.runId);
+        currentRunId = data.payload.runId;
+        stopBtn.style.display = 'block';
+        sendBtn.style.display = 'none';
+        typingIndicator.classList.add('show');
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+        return;
+      }
+      
+      // 错误响应
+      if (data.type === 'res' && data.ok === false) {
+        console.error('❌ Error:', data.error);
+        addMessage(`错误：${data.error?.message || JSON.stringify(data.error)}`, 'system');
+        resetButtonState();
+        return;
+      }
+      
+      // chat.history 响应 - 只处理当前 session 的消息
+      if (data.type === 'res' && data.ok && data.payload?.messages) {
+        const returnedSessionKey = data.payload.sessionKey;
+        const entries = data.payload.messages || [];
+        
+        // 验证返回的 sessionKey 与请求的一致，避免跨 session
+        if (returnedSessionKey && returnedSessionKey !== CONFIG.sessionKey) {
+          console.warn('⚠️ SessionKey mismatch! Requested:', CONFIG.sessionKey, 'Got:', returnedSessionKey);
+          // 即使不一致也显示消息，因为网关可能返回规范化后的 sessionKey
+        }
+        
+        console.log('📜 History for session', CONFIG.sessionKey, ':', entries.length, 'messages');
+        
+        if (entries.length === 0) {
+          addMessage('（没有历史消息）', 'system');
+        }
+        
+        entries.forEach((entry) => {
+          const role = entry.role || entry.sender;
+          let content = '';
+          if (Array.isArray(entry.content)) {
+            content = entry.content.map(item => item.text || item.content || '').join('');
+          } else {
+            content = entry.content || entry.text || entry.message || '';
+          }
+          const attachments = entry.attachments || [];
+          if (role === 'user') {
+            addMessage(content, 'user', attachments);
+          } else if (role === 'assistant') {
+            addMessage(content, 'assistant', attachments);
+          }
+        });
+        return;
+      }
+      
+      // event 帧 - 流式响应
+      if (data.type === 'event') {
+        console.log('📡 Event:', data.event);
+        
+        if (data.event === 'chat') {
+          const payload = data.payload || data.params?.payload;
+          if (payload) {
+            // 验证 sessionKey，确保只处理当前 session 的消息
+            const eventSessionKey = payload.sessionKey;
+            if (eventSessionKey && eventSessionKey !== CONFIG.sessionKey) {
+              // 检查是否是 agent:xxx:admin 或 agent:xxx:main 格式
+              const expectedSessionKey = CONFIG.sessionKey;
+              const isValidSession = eventSessionKey === expectedSessionKey || 
+                                     eventSessionKey.endsWith(':admin') ||
+                                     eventSessionKey.endsWith(':main') ||
+                                     eventSessionKey === 'admin' ||
+                                     eventSessionKey === 'main';
+              if (!isValidSession) {
+                console.warn('⚠️ Ignoring chat event from different session:', eventSessionKey);
+                return;
+              }
+            }
+            
+            const message = payload.message || payload;
+            const role = message.role || payload.role;
+            const state = payload.state || message.state;
+            
+            if (role === 'assistant') {
+              // 从 content 数组中提取完整文本
+              let content = '';
+              if (Array.isArray(message.content)) {
+                content = message.content.map(item => item.text || item.content || '').join('');
+              } else {
+                content = message.content || message.text || payload.text || '';
+              }
+              
+              if (content) {
+                typingIndicator.classList.remove('show');
+                
+                // 查找或创建当前 run 的消息块
+                let targetDiv = null;
+                const allMessages = chatContainer.querySelectorAll('.message.assistant');
+                for (const msg of allMessages) {
+                  if (msg.dataset.runId === currentRunId) {
+                    targetDiv = msg.querySelector('.message-content');
+                    if (targetDiv) break;
+                  }
+                }
+                
+                if (targetDiv) {
+                  // 更新现有消息块（完整替换，不是追加）
+                  targetDiv.innerHTML = formatContent(content);
+                } else {
+                  // 创建新消息块
+                  const div = document.createElement('div');
+                  div.className = 'message assistant';
+                  div.dataset.runId = currentRunId;
+                  div.innerHTML = `
+                    <div class="message-content">${formatContent(content)}</div>
+                    <div class="timestamp">${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</div>
+                  `;
+                  chatContainer.appendChild(div);
+                }
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+              }
+              
+              // 检查是否完成（stopReason 或 final 状态都表示完成）
+              const stopReason = message.stopReason || payload.stopReason;
+              if (stopReason || state === 'final') {
+                console.log('✅ Chat completed, stopReason:', stopReason, 'state:', state);
+                resetButtonState();
+              }
+            }
+          }
+          return;
+        }
+        
+        if (data.event === 'run' && data.payload?.status === 'finished') {
+          console.log('✅ Run finished');
+          resetButtonState();
+          return;
+        }
+      }
+    }
+
+    // 重置按钮状态（消息完成后切换回发送按钮）
+    function resetButtonState() {
+      currentRunId = null;
+      stopBtn.style.display = 'none';
+      sendBtn.style.display = 'block';
+      typingIndicator.classList.remove('show');
+      console.log('🔘 Button state reset to send');
+    }
+
+    // 加载历史消息 - 只加载指定 session 的消息
+    function loadHistory() {
+      const sessionKey = CONFIG.sessionKey;
+      console.log('📚 Loading history for session:', sessionKey);
+      
+      ws.send(JSON.stringify({
+        type: 'req',
+        id: `history-${Date.now()}`,
+        method: 'chat.history',
+        params: {
+          sessionKey: sessionKey,
+          limit: 50
+        }
+      }));
+    }
+
+    // 读取文件为 Base64
+    function readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // 发送消息
+    async function sendMessage() {
+      const content = messageInput.value.trim();
+      if (!content && selectedFiles.length === 0) return;
+      if (!ws) return;
+      
+      // 添加用户消息到聊天（包含文件预览）
+      const attachments = selectedFiles.map(f => ({
+        name: f.name,
+        type: f.type,
+        url: f.preview
+      }));
+      const userMsgDiv = addMessage(content, 'user', attachments);
+      if (userMsgDiv) {
+        userMsgDiv.dataset.runId = `user-${Date.now()}`;
+      }
+      
+      // 转换文件为 attachments 格式（网关期望的格式）
+      const fileAttachments = await Promise.all(
+        selectedFiles.map(async (f) => {
+          const base64 = await readFileAsBase64(f.file);
+          return {
+            fileName: f.name,
+            mimeType: f.type,
+            content: base64.split(',')[1] // 去掉 data:image/png;base64, 前缀
+          };
+        })
+      );
+      
+      const sessionKey = CONFIG.sessionKey;
+      console.log('📤 Sending message to session:', sessionKey);
+      
+      ws.send(JSON.stringify({
+        type: 'req',
+        id: `send-${Date.now()}`,
+        method: 'chat.send',
+        params: {
+          sessionKey: sessionKey,
+          message: content,
+          idempotencyKey: `msg-${Date.now()}`,
+          attachments: fileAttachments.length > 0 ? fileAttachments : undefined
+        }
+      }));
+      
+      // 清空输入
+      messageInput.value = '';
+      clearFiles();
+    }
+
+    // 停止生成
+    function stopGeneration() {
+      if (!ws || !currentRunId) return;
+      
+      ws.send(JSON.stringify({
+        type: 'req',
+        id: `abort-${Date.now()}`,
+        method: 'chat.abort',
+        params: {
+          sessionKey: CONFIG.sessionKey,
+          runId: currentRunId
+        }
+      }));
+      
+      currentRunId = null;
+      stopBtn.style.display = 'none';
+      sendBtn.style.display = 'block';
+      typingIndicator.classList.remove('show');
+      addMessage('生成已停止', 'system');
+    }
+
+    // 重置会话（清空当前会话消息，开始新对话）
+    function resetSession() {
+      if (!confirm('确定要清空当前会话并开始新对话吗？')) return;
+      
+      // 清空聊天界面
+      chatContainer.innerHTML = '<div class="message system">新会话已开始</div>';
+      selectedFiles = [];
+      updateFilePreview();
+      
+      // 注意：这只是清空界面，不会删除服务器上的历史记录
+      // 如需完全重置，需要刷新页面或使用新的 sessionKey
+    }
+
+    // 文件按钮点击 - 触发隐藏的 input
+    fileBtn.addEventListener('click', (e) => {
+      console.log('📎 File button clicked, disabled:', fileBtn.disabled, fileInput.disabled);
+      if (!fileInput.disabled) {
+        fileInput.click();
+      }
+    });
+
+    // 文件选择处理
+    fileInput.addEventListener('change', async (e) => {
+      console.log('📎 File input changed, files:', e.target.files?.length);
+      const files = Array.from(e.target.files);
+      
+      for (const file of files) {
+        // 检查文件大小
+        if (file.size > CONFIG.maxFileSize) {
+          alert(`文件 ${file.name} 超过 ${CONFIG.maxFileSize / 1024 / 1024}MB 限制`);
+          continue;
+        }
+        
+        // 检查文件类型
+        const isAllowed = CONFIG.allowedTypes.some(type => 
+          file.type.startsWith(type) || file.type === type
+        );
+        if (!isAllowed && !file.type.startsWith('text/')) {
+          alert(`不支持的文件类型：${file.type}`);
+          continue;
+        }
+        
+        // 生成预览
+        let preview = null;
+        if (file.type.startsWith('image/')) {
+          try {
+            preview = await readFileAsBase64(file);
+          } catch (err) {
+            console.error('❌ Failed to read file:', file.name, err);
+            continue;
+          }
+        }
+        
+        selectedFiles.push({
+          file: file,
+          name: file.name,
+          type: file.type,
+          size: file.size,
+          preview: preview
+        });
+      }
+      
+      updateFilePreview();
+      fileInput.value = ''; // 清空 input 以便可以重复选择同一文件
+    });
+
+    // 更新文件预览
+    function updateFilePreview() {
+      if (selectedFiles.length === 0) {
+        filePreviewContainer.classList.remove('has-files');
+        filePreviewContainer.innerHTML = '';
+        return;
+      }
+      
+      filePreviewContainer.classList.add('has-files');
+      filePreviewContainer.innerHTML = selectedFiles.map((f, i) => {
+        if (f.preview) {
+          return `
+            <div class="file-preview">
+              <button class="file-remove" onclick="removeFile(${i})">&times;</button>
+              <img src="${f.preview}" alt="${f.name}">
+              <span class="file-name">${f.name}</span>
+            </div>
+          `;
+        } else {
+          return `
+            <div class="file-preview">
+              <button class="file-remove" onclick="removeFile(${i})">&times;</button>
+              <div class="file-icon">${getFileIcon(f.type)}</div>
+              <span class="file-name">${f.name}</span>
+            </div>
+          `;
+        }
+      }).join('');
+    }
+
+    // 移除文件
+    function removeFile(index) {
+      selectedFiles.splice(index, 1);
+      updateFilePreview();
+    }
+
+    // 清空文件
+    function clearFiles() {
+      selectedFiles = [];
+      updateFilePreview();
+    }
+
+    // 打开图片查看器
+    window.openImageViewer = function(url) {
+      imageViewerImg.src = url;
+      imageViewer.classList.add('show');
+    };
+
+    // 关闭图片查看器
+    imageViewerClose.addEventListener('click', () => {
+      imageViewer.classList.remove('show');
+    });
+
+    imageViewer.addEventListener('click', (e) => {
+      if (e.target === imageViewer) {
+        imageViewer.classList.remove('show');
+      }
+    });
+
+    // 手动重连
+    function reconnect() {
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      reconnectAttempts = 0;
+      connect();
+    }
+
+    // 事件监听
+    sendBtn.addEventListener('click', sendMessage);
+    stopBtn.addEventListener('click', stopGeneration);
+    reconnectBtn.addEventListener('click', reconnect);
+    
+    messageInput.addEventListener('keydown', (e) => {
+      // 修复：拼音输入法时 enter 只是确认拼音，不是发送消息
+      // isComposing=true 表示正在输入中文/日文等组合字符
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    // 页面卸载时清理
+    window.addEventListener('beforeunload', () => {
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (ws) ws.close();
+    });
+
+    // 自动连接
+    connect();
+  </script>
+</body>
+</html>
