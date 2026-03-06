@@ -439,6 +439,198 @@
       color: white;
       cursor: pointer;
     }
+
+    /* 配置面板 */
+    .config-panel {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+      z-index: 2000;
+      width: 90%;
+      max-width: 450px;
+      max-height: 80vh;
+      overflow-y: auto;
+    }
+
+    .config-panel.show {
+      display: block;
+    }
+
+    .config-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    .config-header h3 {
+      margin: 0;
+      font-size: 18px;
+      color: #333;
+    }
+
+    .config-close {
+      background: none;
+      border: none;
+      font-size: 28px;
+      color: #999;
+      cursor: pointer;
+      padding: 0;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+    }
+
+    .config-close:hover {
+      background: #f5f5f5;
+      color: #333;
+    }
+
+    .config-body {
+      padding: 20px;
+    }
+
+    .config-field {
+      margin-bottom: 16px;
+    }
+
+    .config-field label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #555;
+    }
+
+    .config-field input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+
+    .config-field input:focus {
+      outline: none;
+      border-color: #007bff;
+    }
+
+    .config-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .config-actions button {
+      flex: 1;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .config-actions button#configSaveBtn {
+      background: #007bff;
+      color: white;
+    }
+
+    .config-actions button#configSaveBtn:hover {
+      background: #0056b3;
+    }
+
+    .config-actions button#configResetBtn {
+      background: #f5f5f5;
+      color: #666;
+    }
+
+    .config-actions button#configResetBtn:hover {
+      background: #e0e0e0;
+    }
+
+    .config-tips {
+      margin-top: 16px;
+      padding: 12px;
+      background: #f8f9fa;
+      border-radius: 6px;
+      font-size: 13px;
+      color: #666;
+    }
+
+    .config-tips strong {
+      display: block;
+      margin-bottom: 8px;
+      color: #333;
+    }
+
+    .config-tips ul {
+      margin: 0;
+      padding-left: 20px;
+    }
+
+    .config-tips li {
+      margin-bottom: 4px;
+    }
+
+    .config-tips code {
+      background: #e9ecef;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: 'Monaco', 'Consolas', monospace;
+      font-size: 12px;
+    }
+
+    /* 配置按钮 */
+    .config-toggle {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid #007bff;
+      color: #007bff;
+      font-size: 24px;
+      cursor: pointer;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .config-toggle:hover {
+      background: #007bff;
+      color: #fff;
+    }
+
+    /* 配置遮罩 */
+    .config-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.5);
+      z-index: 1500;
+    }
+
+    .config-overlay.show {
+      display: block;
+    }
   </style>
 </head>
 <body>
@@ -482,17 +674,136 @@
     <img id="imageViewerImg" src="" alt="预览">
   </div>
 
+  <!-- 配置面板 -->
+  <div class="config-panel" id="configPanel">
+    <div class="config-header">
+      <h3>⚙️ WebChat 配置</h3>
+      <button class="config-close" id="configClose">&times;</button>
+    </div>
+    <div class="config-body">
+      <div class="config-field">
+        <label>WebSocket 地址</label>
+        <input type="text" id="configGatewayUrl" placeholder="ws://localhost:18789">
+      </div>
+      <div class="config-field">
+        <label>认证 Token</label>
+        <input type="password" id="configAuthToken" placeholder="输入或留空使用默认">
+      </div>
+      <div class="config-field">
+        <label>Session Key</label>
+        <input type="text" id="configSessionKey" placeholder="admin">
+      </div>
+      <div class="config-actions">
+        <button id="configSaveBtn">保存并重连</button>
+        <button id="configResetBtn" class="secondary">重置为默认</button>
+      </div>
+      <div class="config-tips">
+        <strong>提示：</strong>
+        <ul>
+          <li>配置会自动保存到浏览器本地存储</li>
+          <li>可通过 URL 参数覆盖：<code>?gateway=ws://host:port&token=xxx</code></li>
+          <li>留空表示使用默认值</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- 配置按钮 -->
+  <button class="config-toggle" id="configToggle" title="打开配置">⚙️</button>
+
   <script>
-    // 配置
-    const CONFIG = {
-      gatewayUrl: 'ws://localhost:18789',
-      authToken: '472cb869a2081ee8a2d2ca8b28843478f6e7c457f30da8e4',
-      // sessionKey 格式：agent:<agentId>:<sessionLabel> 或 <sessionLabel>
-      // 使用 'admin' session，与 main session 隔离
-      sessionKey: 'admin',
-      maxFileSize: 10 * 1024 * 1024, // 10MB
-      allowedTypes: ['image/', 'application/pdf', 'text/', 'application/zip', 'application/x-rar']
+    // 配置管理 - 支持自动获取和手动覆盖
+    const CONFIG_MANAGER = {
+      // 默认配置
+      defaults: {
+        gatewayUrl: 'ws://localhost:18789',
+        httpUrl: 'http://localhost:18789',
+        authToken: '',
+        sessionKey: 'admin',
+        maxFileSize: 10 * 1024 * 1024,
+        allowedTypes: ['image/', 'application/pdf', 'text/', 'application/zip', 'application/x-rar']
+      },
+
+      // 从 URL 参数读取配置
+      getUrlParams() {
+        const params = new URLSearchParams(window.location.search);
+        return {
+          gatewayUrl: params.get('gateway') || params.get('ws'),
+          httpUrl: params.get('http'),
+          authToken: params.get('token') || params.get('auth'),
+          sessionKey: params.get('session')
+        };
+      },
+
+      // 从 localStorage 读取缓存配置
+      getCachedConfig() {
+        try {
+          const cached = localStorage.getItem('openclaw-webchat-config');
+          return cached ? JSON.parse(cached) : null;
+        } catch (e) {
+          return null;
+        }
+      },
+
+      // 保存配置到 localStorage
+      saveConfig(config) {
+        try {
+          localStorage.setItem('openclaw-webchat-config', JSON.stringify(config));
+        } catch (e) {
+          console.warn('Failed to save config to localStorage');
+        }
+      },
+
+      // 从网关获取配置信息
+      async fetchGatewayConfig(httpUrl) {
+        try {
+          const response = await fetch(`${httpUrl}/api/config`, {
+            method: 'GET',
+            headers: { 'Accept': 'application/json' }
+          });
+          if (response.ok) {
+            return await response.json();
+          }
+        } catch (e) {
+          console.log('Gateway config endpoint not available, using defaults');
+        }
+        return null;
+      },
+
+      // 获取最终配置（优先级：URL 参数 > localStorage > 默认值）
+      async getConfig() {
+        const urlParams = this.getUrlParams();
+        const cached = this.getCachedConfig();
+        const config = { ...this.defaults };
+
+        // 合并缓存配置
+        if (cached) {
+          Object.assign(config, cached);
+        }
+
+        // 合并 URL 参数（最高优先级）
+        if (urlParams.gatewayUrl) config.gatewayUrl = urlParams.gatewayUrl;
+        if (urlParams.httpUrl) config.httpUrl = urlParams.httpUrl;
+        if (urlParams.authToken) config.authToken = urlParams.authToken;
+        if (urlParams.sessionKey) config.sessionKey = urlParams.sessionKey;
+
+        // 如果还没有 token，尝试从网关获取
+        if (!config.authToken) {
+          const gatewayConfig = await this.fetchGatewayConfig(config.httpUrl || config.gatewayUrl.replace('ws://', 'http://'));
+          if (gatewayConfig?.authToken) {
+            config.authToken = gatewayConfig.authToken;
+          }
+        }
+
+        // 保存配置到缓存
+        this.saveConfig(config);
+
+        return config;
+      }
     };
+
+    // 配置将在初始化时异步加载
+    let CONFIG = null;
 
     // 状态
     let ws = null;
@@ -519,6 +830,18 @@
     const imageViewer = document.getElementById('imageViewer');
     const imageViewerImg = document.getElementById('imageViewerImg');
     const imageViewerClose = document.getElementById('imageViewerClose');
+    const configPanel = document.getElementById('configPanel');
+    const configOverlay = document.createElement('div');
+    configOverlay.className = 'config-overlay';
+    configOverlay.id = 'configOverlay';
+    document.body.appendChild(configOverlay);
+    const configToggle = document.getElementById('configToggle');
+    const configClose = document.getElementById('configClose');
+    const configSaveBtn = document.getElementById('configSaveBtn');
+    const configResetBtn = document.getElementById('configResetBtn');
+    const configGatewayUrl = document.getElementById('configGatewayUrl');
+    const configAuthToken = document.getElementById('configAuthToken');
+    const configSessionKey = document.getElementById('configSessionKey');
 
     // 格式化内容（markdown 处理）
     function formatContent(content) {
@@ -1101,6 +1424,56 @@
       connect();
     }
 
+    // 配置面板控制
+    function openConfigPanel() {
+      if (CONFIG) {
+        configGatewayUrl.value = CONFIG.gatewayUrl || '';
+        configAuthToken.value = CONFIG.authToken || '';
+        configSessionKey.value = CONFIG.sessionKey || '';
+      }
+      configPanel.classList.add('show');
+      configOverlay.classList.add('show');
+    }
+
+    function closeConfigPanel() {
+      configPanel.classList.remove('show');
+      configOverlay.classList.remove('show');
+    }
+
+    function saveConfigFromPanel() {
+      const newConfig = {
+        gatewayUrl: configGatewayUrl.value.trim() || CONFIG_MANAGER.defaults.gatewayUrl,
+        httpUrl: (configGatewayUrl.value.trim() || '').replace('ws://', 'http://'),
+        authToken: configAuthToken.value.trim() || '',
+        sessionKey: configSessionKey.value.trim() || CONFIG_MANAGER.defaults.sessionKey,
+        maxFileSize: CONFIG_MANAGER.defaults.maxFileSize,
+        allowedTypes: CONFIG_MANAGER.defaults.allowedTypes
+      };
+
+      CONFIG_MANAGER.saveConfig(newConfig);
+      CONFIG = newConfig;
+      closeConfigPanel();
+      addMessage('配置已保存，正在重连...', 'system');
+      reconnect();
+    }
+
+    function resetConfig() {
+      CONFIG_MANAGER.saveConfig(CONFIG_MANAGER.defaults);
+      CONFIG = { ...CONFIG_MANAGER.defaults };
+      configGatewayUrl.value = '';
+      configAuthToken.value = '';
+      configSessionKey.value = '';
+      addMessage('配置已重置为默认值，正在重连...', 'system');
+      closeConfigPanel();
+      reconnect();
+    }
+
+    configToggle.addEventListener('click', openConfigPanel);
+    configClose.addEventListener('click', closeConfigPanel);
+    configOverlay.addEventListener('click', closeConfigPanel);
+    configSaveBtn.addEventListener('click', saveConfigFromPanel);
+    configResetBtn.addEventListener('click', resetConfig);
+
     // 事件监听
     sendBtn.addEventListener('click', sendMessage);
     stopBtn.addEventListener('click', stopGeneration);
@@ -1121,8 +1494,38 @@
       if (ws) ws.close();
     });
 
-    // 自动连接
-    connect();
+    // 显示配置信息
+    function showConfigInfo(config) {
+      const gatewayDisplay = config.gatewayUrl.replace(/ws:\/\/([^:]+)(:\d+)?/, '$1$2');
+      const sessionDisplay = config.sessionKey;
+      const hasToken = config.authToken ? '✓' : '✗';
+      console.log('🔧 WebChat Config:', {
+        gateway: gatewayDisplay,
+        session: sessionDisplay,
+        hasToken: hasToken
+      });
+      addMessage(`已连接至 ${gatewayDisplay} (Session: ${sessionDisplay})`, 'system');
+    }
+
+    // 初始化：加载配置并连接
+    async function init() {
+      addMessage('正在加载配置...', 'system');
+      
+      try {
+        CONFIG = await CONFIG_MANAGER.getConfig();
+        console.log('✅ Config loaded:', CONFIG);
+        showConfigInfo(CONFIG);
+        connect();
+      } catch (e) {
+        console.error('❌ Failed to load config:', e);
+        addMessage('配置加载失败，使用默认配置', 'system');
+        CONFIG = { ...CONFIG_MANAGER.defaults };
+        connect();
+      }
+    }
+
+    // 启动初始化
+    init();
   </script>
 </body>
 </html>

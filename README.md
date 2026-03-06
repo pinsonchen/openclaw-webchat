@@ -8,8 +8,11 @@
 - ✅ 支持 WebSocket 实时通信
 - ✅ 流式消息显示
 - ✅ 简单的 Markdown 渲染
-- ✅ 本地存储配置
+- ✅ **自动获取配置**（从 Gateway 或本地缓存）
+- ✅ **URL 参数配置**（便于部署和分享）
+- ✅ **可视化配置面板**（点击 ⚙️ 按钮）
 - ✅ 支持停止生成
+- ✅ 文件上传支持
 
 ## 使用方法
 
@@ -19,28 +22,7 @@
 openclaw gateway --port 18789
 ```
 
-### 2. 获取 Gateway Token
-
-查看你的配置文件 `~/.openclaw/openclaw.json`：
-
-```json
-{
-  "gateway": {
-    "auth": {
-      "mode": "token",
-      "token": "your-gateway-token"
-    }
-  }
-}
-```
-
-或者生成一个新 token：
-
-```bash
-openssl rand -hex 32
-```
-
-### 3. 打开 WebChat
+### 2. 打开 WebChat
 
 直接用浏览器打开 `index.html` 文件，或者用简单的 HTTP 服务器：
 
@@ -52,14 +34,35 @@ python3 -m http.server 8080
 # 然后访问 http://localhost:8080
 ```
 
-### 4. 配置连接
+### 3. 配置连接（三种方式）
 
-在页面中配置：
-- **WebSocket URL**: `ws://localhost:18789` (本地) 或远程地址
-- **Auth Token**: 你的 Gateway token
-- **Session Key**: `main` (默认主会话) 或其他会话键
+#### 方式一：自动配置（推荐）✨
 
-点击 **连接** 即可开始聊天！
+WebChat 会自动：
+1. 从浏览器本地存储读取缓存的配置
+2. 如果 Gateway 提供 `/api/config` 接口，自动获取配置
+3. 使用默认配置 `ws://localhost:18789`
+
+首次连接后，配置会自动保存，下次打开页面自动连接！
+
+#### 方式二：URL 参数配置
+
+通过 URL 参数直接指定配置，便于分享和部署：
+
+```
+http://localhost:8080/?gateway=ws://192.168.1.100:18789&token=your-token&session=admin
+```
+
+支持的参数：
+- `gateway` 或 `ws`: WebSocket 地址
+- `http`: HTTP 地址（用于获取配置）
+- `token` 或 `auth`: 认证 Token
+- `session`: Session Key
+
+#### 方式三：手动配置
+
+点击页面右下角的 **⚙️** 按钮，打开配置面板手动设置。
+配置会自动保存到浏览器本地存储。
 
 ## Gateway 配置
 
